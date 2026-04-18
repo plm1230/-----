@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-ink 阅读器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Noto+Sans+SC:wght@400;700&display=swap');
+        
+        * {
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+        
+        .serif-text {
+            font-family: 'Noto Serif SC', serif;
+        }
+        
+        .eink-btn {
+            transition: all 0.1s ease;
+        }
+        
+        .eink-btn:active {
+            transform: scale(0.98);
+        }
+        
+        .reading-area {
+            line-height: 2;
+            text-align: justify;
+        }
+        
+        .file-drop-zone {
+            transition: all 0.2s ease;
+        }
+        
+        .file-drop-zone.dragover {
+            background-color: #f0f0f0;
+            border-style: solid;
+        }
+        
+        /* 模拟 E-ink 的滚动条样式 */
+        .reading-area::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .reading-area::-webkit-scrollbar-track {
+            background: #f0f0f0;
+        }
+        
+        .reading-area::-webkit-scrollbar-thumb {
+            background: #000000;
+            border-radius: 0;
+        }
+    </style>
+</head>
+<body class="bg-white text-black min-h-screen">
+    <!-- 顶部导航栏 -->
+    <header class="border-b border-black sticky top-0 bg-white z-10">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <h1 class="text-xl font-bold serif-text">📖 E-ink 阅读器</h1>
+            <div class="flex items-center gap-2">
+                <button id="fontSizeDec" class="eink-btn border border-black px-3 py-1 bg-white hover:bg-black hover:text-white">
+                    A-
+                </button>
+                <span id="fontSizeDisplay" class="text-sm">18px</span>
+                <button id="fontSizeInc" class="eink-btn border border-black px-3 py-1 bg-white hover:bg-black hover:text-white">
+                    A+
+                </button>
+                <button id="clearBtn" class="eink-btn border border-black px-3 py-1 ml-2 bg-white hover:bg-black hover:text-white">
+                    清空
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 py-8">
+        <!-- 文件上传区域 -->
+        <div id="uploadSection" class="mb-8">
+            <div id="fileDropZone" class="file-drop-zone border-2 border-dashed border-black p-12 text-center cursor-pointer hover:bg-black hover:text-white transition-colors">
+                <div class="mb-4">
+                    <svg class="w-12 h-12 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                </div>
+                <h2 class="text-xl font-bold mb-2 serif-text">上传文本文件</h2>
+                <p class="mb-4">点击选择文件或拖拽文件到此处</p>
+                <p class="text-sm opacity-70">支持 .txt, .md, .html, .htm 格式</p>
+                <input type="file" id="fileInput" accept=".txt,.md,.html,.htm" class="hidden">
+            </div>
+        </div>
+
+        <!-- 文件信息显示 -->
+        <div id="fileInfoSection" class="hidden mb-6 p-4 border border-black">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 id="fileName" class="font-bold serif-text"></h3>
+                    <p id="fileStats" class="text-sm opacity-70"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 阅读区域 -->
+        <div id="readingSection" class="hidden">
+            <div id="readingArea" class="reading-area serif-text" style="font-size: 18px;">
+                <!-- 内容将在这里显示 -->
+            </div>
+        </div>
+
+        <!-- 空状态提示 -->
+        <div id="emptyState" class="text-center py-16 opacity-50">
+            <p class="serif-text text-lg">上传一个文本文件开始阅读</p>
+            <p class="text-sm mt-2">模拟电子墨水屏阅读体验</p>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="border-t border-black mt-12">
+        <div class="max-w-4xl mx-auto px-4 py-4 text-center text-sm opacity-70">
+            <p>E-ink 阅读器 - 模拟电子墨水屏阅读体验</p>
+        </div>
+    </footer>
+
+    <script>
+        // 状态管理
+        let currentFontSize = 18;
+        let currentContent = '';
+
+        // DOM 元素
+        const fileDropZone = document.getElementById('fileDropZone');
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const fileInfoSection = document.getElementById('fileInfoSection');
+        const readingSection = document.getElementById('readingSection');
+        const readingArea = document.getElementById('readingArea');
+        const emptyState = document.getElementById('emptyState');
+        const fileName = document.getElementById('fileName');
+        const fileStats = document.getElementById('fileStats');
+        const fontSizeInc = document.getElementById('fontSizeInc');
+        const fontSizeDec = document.getElementById('fontSizeDec');
+        const fontSizeDisplay = document.getElementById('fontSizeDisplay');
+        const clearBtn = document.getElementById('clearBtn');
+
+        // 文件拖拽上传
+        fileDropZone.addEventListener('click', () => fileInput.click());
+        
+        fileDropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            fileDropZone.classList.add('dragover');
+        });
+
+        fileDropZone.addEventListener('dragleave', () => {
+            fileDropZone.classList.remove('dragover');
+        });
+
+        fileDropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            fileDropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        // 处理文件
+        function handleFile(file) {
+            const validTypes = ['text/plain', 'text/markdown', 'text/html', ''];
+            const validExtensions = ['.txt', '.md', '.html', '.htm'];
+            const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+
+            if (!validTypes.includes(file.type) && !validExtensions.includes(fileExtension)) {
+                alert('请上传文本文件 (.txt, .md, .html, .htm)');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                currentContent = e.target.result;
+                displayContent(file);
+            };
+            reader.onerror = () => {
+                alert('文件读取失败，请重试');
+            };
+            reader.readAsText(file);
+        }
+
+        // 显示内容
+        function displayContent(file) {
+            // 更新文件信息
+            fileName.textContent = file.name;
+            
+            // 计算文件信息
+            const fileSize = formatFileSize(file.size);
+            const charCount = currentContent.length;
+            const lineCount = currentContent.split('\n').length;
+            
+            fileStats.textContent = `${fileSize} · ${charCount} 字符 · ${lineCount} 行`;
+
+            // 处理并显示内容
+            let processedContent = currentContent;
+            
+            // 如果是 HTML 文件，尝试提取文本
+            if (file.name.toLowerCase().endsWith('.html') || file.name.toLowerCase().endsWith('.htm')) {
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = processedContent;
+                processedContent = tempDiv.innerText || tempDiv.textContent;
+            }
+
+            // 将换行符转换为段落
+            const paragraphs = processedContent.split('\n').filter(p => p.trim() !== '');
+            let htmlContent = '';
+            
+            paragraphs.forEach((p, index) => {
+                if (p.trim().startsWith('# ') || p.trim().startsWith('## ') || p.trim().startsWith('### ')) {
+                    // 简单的 Markdown 标题处理
+                    let level = 1;
+                    while (p.startsWith('#'.repeat(level))) level++;
+                    level = Math.min(level - 1, 3);
+                    const text = p.replace(/^#+\s*/, '');
+                    htmlContent += `<h${level} class="font-bold mt-8 mb-4 text-${2 - level}xl">${escapeHtml(text)}</h${level}>`;
+                } else {
+                    htmlContent += `<p class="mb-4 indent-8">${escapeHtml(p)}</p>`;
+                }
+            });
+
+            readingArea.innerHTML = htmlContent;
+
+            // 显示/隐藏相关区域
+            emptyState.classList.add('hidden');
+            fileInfoSection.classList.remove('hidden');
+            readingSection.classList.remove('hidden');
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        // HTML 转义
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 字体大小调整
+        fontSizeInc.addEventListener('click', () => {
+            if (currentFontSize < 32) {
+                currentFontSize += 2;
+                updateFontSize();
+            }
+        });
+
+        fontSizeDec.addEventListener('click', () => {
+            if (currentFontSize > 12) {
+                currentFontSize -= 2;
+                updateFontSize();
+            }
+        });
+
+        function updateFontSize() {
+            readingArea.style.fontSize = currentFontSize + 'px';
+            fontSizeDisplay.textContent = currentFontSize + 'px';
+        }
+
+        // 清空功能
+        clearBtn.addEventListener('click', () => {
+            if (confirm('确定要清空当前阅读内容吗？')) {
+                currentContent = '';
+                readingArea.innerHTML = '';
+                fileInfoSection.classList.add('hidden');
+                readingSection.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                fileInput.value = '';
+            }
+        });
+    </script>
+</body>
+</html>
